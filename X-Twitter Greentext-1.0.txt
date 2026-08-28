@@ -1,0 +1,65 @@
+// ==UserScript==
+// @name         X/Twitter Greentext
+// @namespace    https://x.com/
+// @version      1.0
+// @description  Turns individual lines starting with > green
+// @match        https://x.com/*
+// @match        https://twitter.com/*
+// @grant        none
+// ==/UserScript==
+
+(function () {
+    'use strict';
+
+    const GREEN = '#789922';
+
+    function processTweetText(element) {
+        if (element.dataset.greentextProcessed) return;
+        element.dataset.greentextProcessed = 'true';
+
+        const walker = document.createTreeWalker(
+            element,
+            NodeFilter.SHOW_TEXT
+        );
+
+        const nodes = [];
+        while (walker.nextNode()) {
+            nodes.push(walker.currentNode);
+        }
+
+        for (const node of nodes) {
+            const text = node.nodeValue;
+
+            // Only match a line that starts with >
+            if (!/(^|\n)>[^\n]*/.test(text)) continue;
+
+            const fragment = document.createDocumentFragment();
+
+            text.split(/(\n)/).forEach((line) => {
+                if (line.startsWith('>')) {
+                    const span = document.createElement('span');
+                    span.style.color = GREEN;
+                    span.textContent = line;
+                    fragment.appendChild(span);
+                } else {
+                    fragment.appendChild(document.createTextNode(line));
+                }
+            });
+
+            node.parentNode.replaceChild(fragment, node);
+        }
+    }
+
+    function scan() {
+        document
+            .querySelectorAll('[data-testid="tweetText"]')
+            .forEach(processTweetText);
+    }
+
+    scan();
+
+    new MutationObserver(scan).observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+})();
